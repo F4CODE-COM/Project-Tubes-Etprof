@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rute ke Fakultas USU: Simulasi Tertib Medan</title>
+<style>
+:root{--bg:#eceef0;--fg:#17191c;--mut:#5d636b;--card:#fff;--line:#d3d7dc;--sign:#0b6b43;--ok:#17703d;--bad:#b3261e;--grass:#cfe0c6;--road:#9aa1aa}
+@media(prefers-color-scheme:dark){:root{--bg:#141517;--fg:#eceef0;--mut:#9aa1aa;--card:#1e2023;--line:#33363b;--sign:#0e8a57;--ok:#5ec98a;--bad:#f2766d;--grass:#24352a;--road:#555a61}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:14px 14px 40px}
+.plate{background:var(--sign);color:#fff;border-radius:10px;padding:12px 18px;margin-bottom:14px}
+.plate h1{margin:0;font-size:clamp(20px,5vw,28px)}.plate p{margin:4px 0 0;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+h2{margin:0 0 6px;font-size:clamp(18px,4.5vw,22px)}
+.btn{display:block;width:100%;text-align:left;font:inherit;padding:14px;margin-top:8px;background:var(--card);color:var(--fg);border:2px solid var(--line);border-radius:10px;cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--fg)}.btn:disabled{opacity:.6}
+.btn:focus-visible,.go:focus-visible{outline:3px solid #f2c200;outline-offset:2px}
+.go{font:inherit;font-weight:600;padding:13px 22px;background:var(--fg);color:var(--bg);border:0;border-radius:10px;cursor:pointer;margin:10px 8px 0 0}
+.go.alt{background:transparent;color:var(--fg);border:2px solid var(--fg)}
+.tag{display:inline-block;font-weight:600;padding:2px 10px;border-radius:99px;color:#fff;margin-bottom:6px}
+.ok{background:var(--ok)}.bad{background:var(--bad)}
+.quote{font-size:clamp(20px,5vw,26px);font-style:italic;text-align:center;padding:40px 6px}
+small{color:var(--mut)}
+svg{display:block;width:100%;margin:8px auto;border-radius:10px}
+.adg{border:3px solid var(--line);max-height:64vh}
+.mapbox{overflow-x:auto;border:1px solid var(--line);border-radius:10px}.mapbox svg{margin:0;max-width:640px;min-width:100%}.mapbox.zoom svg{min-width:900px}
+.rd{font-size:6.5px;text-anchor:middle;fill:var(--mut);paint-order:stroke;stroke:var(--card);stroke-width:2px}
+.fk{font-size:6.5px;font-weight:700;fill:var(--fg);paint-order:stroke;stroke:var(--card);stroke-width:2px}
+ul,ol{padding-left:0;list-style:none;margin:6px 0}li{padding:8px 0;border-top:1px solid var(--line)}
+ol{counter-reset:n}ol li{counter-increment:n;padding-left:34px;position:relative}ol li:before{content:counter(n);position:absolute;left:0;top:7px;width:24px;height:24px;border-radius:50%;background:var(--sign);color:#fff;text-align:center;font-size:13px;line-height:24px}
+.hud{display:flex;justify-content:space-between;color:var(--mut);margin-bottom:8px}
+.tip{background:rgba(242,194,0,.18);border-left:4px solid #f2c200;padding:8px 12px;border-radius:6px;margin:8px 0}
+svg.shake{animation:shake .3s 2}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.pop{transform-box:fill-box;transform-origin:center;animation:pop .45s ease-out}@keyframes pop{from{transform:scale(0)}60%{transform:scale(1.25)}to{transform:scale(1)}}
+.flash{pointer-events:none;opacity:0;animation:fl .6s}@keyframes fl{0%{opacity:.45}to{opacity:0}}
+.sir{animation:sir .35s infinite alternate}@keyframes sir{from{fill:#e53935}to{fill:#1e88e5}}
+.cm{font:700 22px system-ui,sans-serif;text-anchor:middle;stroke:#fff;stroke-width:3px;paint-order:stroke}
+@media(max-width:520px){main{padding:10px 10px 30px}.card{padding:12px}.go{width:100%;margin-right:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<div class="plate"><h1>Rute ke Fakultas USU</h1><p>Pilih jalur masuk dan fakultas tujuanmu, ikuti petunjuk arah, lalu hadapi 8 situasi di jalan.</p></div>
+<div id="app"></div>
+<p><small>Simulasi edukasi. Letak jalan, pintu, fakultas, dan petunjuk arah di dalam kampus adalah perkiraan dari skema peta. Dasar hukum: UU No. 22 Tahun 2009. Besaran sanksi dapat berubah, cek peraturan terbaru.</small></p>
+</main>
+<script>
+/* ========== BAGIAN 1: DATA (ubah di sini untuk menambah materi) ========== */
+
+// 4 jalur masuk. khusus = skenario khusus jalur; prio = skenario kendaraan prioritas
+// (sengaja hanya di sebagian jalur); arah = arah di Jl. Dr. Mansyur (timur: kampus di sisi kanan).
+var JALUR = [
+  {id:"sel", nama:"Dari selatan Jl. Jamin Ginting",   khusus:["sel"],         prio:"",       arah:"barat"},
+  {id:"utr", nama:"Dari utara Jl. Jamin Ginting",     khusus:["utr"],         prio:"ambulan",arah:"barat"},
+  {id:"stb", nama:"Dari Jl. Setiabudi – Dr. Mansyur", khusus:["stb"],         prio:"damkar", arah:"timur"},
+  {id:"pbg", nama:"Dari Jl. Pembangunan",             khusus:["pbg1","pbg2"], prio:"",       arah:"timur"}
+];
+
+// Fakultas: [nama, pintu masuk bawaan (0 = langsung dari Jl. Dr. Mansyur), x, y di peta, keterangan]
+// Pintu 2 hanya MASUK, pintu 3 hanya KELUAR.
+var FAKULTAS = [
+  ["Psikologi",0,181,80],["Kedokteran",0,215,72],["Kesehatan Masyarakat",1,204,104],
+  ["Keperawatan",2,221,132],["Kedokteran Gigi",2,209,166],["ILKOM-TI",1,201,192],
+  ["Pusat Sistem Informasi",1,234,205],["Teknik",4,112,236],["Farmasi",4,75,247],
+  ["MIPA",4,72,270],["Ilmu Budaya",1,238,262],["Perpustakaan",1,199,300,"Jl. Perpustakaan"],
+  ["Ekonomi & Bisnis",1,158,310],["Vokasi",4,49,307],["Pertanian",4,63,345],
+  ["Ilmu Sosial & Ilmu Politik",1,143,350]
+];
+var PINTU = {1:[242,61], 2:[167,61], 3:[123,61], 4:[49,61]};   // posisi pintu di peta
+
+// Pintu yang benar-benar dipakai. Jl. Dr. Mansyur dua arah, jadi dari Setiabudi atau
+// Pembangunan, fakultas dekat pintu 1 lebih baik lewat pintu 2 (tanpa memutar di lampu merah simpang).
+function gerbang(f, j){
+  if(!f[1]) return 0;
+  if(f[1] == 1 && j.arah == "timur") return 2;
+  return f[1];
+}
+function lab(f){ var g = gerbang(f, jalur); return g ? "pintu "+g+(f[4] ? ", lalu "+f[4] : "") : "Jl. Dr. Mansyur langsung ke fakultas"; }
+
+// Petunjuk di dalam kampus: DALAM[fakultas][pintu yang dipakai]
+var DALAM = {
+  "Kesehatan Masyarakat":{1:"Lurus di Jl. Universitas, belok kanan ke Jl. Prof. T. Maas",2:"Lurus di Jl. Sivitas Akademika, belok kiri ke Jl. Prof. T. Maas"},
+  "Keperawatan":{2:"Lurus di Jl. Sivitas Akademika, belok kiri ke Jl. Prof. T. Maas"},
+  "Kedokteran Gigi":{2:"Lurus terus di Jl. Sivitas Akademika, belok kiri ke Jl. Alumni"},
+  "ILKOM-TI":{1:"Lurus di Jl. Universitas melewati Jl. Alumni, fakultas di sisi kanan",2:"Lurus di Jl. Sivitas Akademika, belok kiri ke Jl. Alumni, fakultas di sisi kanan setelah Jl. Perpustakaan"},
+  "Pusat Sistem Informasi":{1:"Lurus di Jl. Universitas, gedung berada di sisi kanan setelah ILKOM-TI",2:"Belok kiri ke Jl. Alumni, lanjut ke Jl. Universitas, belok kanan"},
+  "Ilmu Budaya":{1:"Lurus di Jl. Universitas hingga dekat Jl. Abd. Hakim, fakultas di sisi kanan",2:"Belok kiri ke Jl. Alumni, belok kanan ke Jl. Perpustakaan, lanjut ke Jl. Abd. Hakim"},
+  "Perpustakaan":{1:"Lurus di Jl. Universitas, belok kanan ke Jl. Alumni, belok kiri ke Jl. Perpustakaan",2:"Belok kiri ke Jl. Alumni, belok kanan ke Jl. Perpustakaan"},
+  "Ekonomi & Bisnis":{1:"Lurus di Jl. Universitas, belok kanan ke Jl. Alumni, belok kiri ke Jl. Prof. Hanafiah",2:"Lurus di Jl. Sivitas Akademika, belok kanan ke Jl. Alumni, belok kiri ke Jl. Prof. Hanafiah"},
+  "Ilmu Sosial & Ilmu Politik":{1:"Lurus di Jl. Universitas, belok kanan ke Jl. Alumni, belok kiri ke Jl. Prof. Hanafiah, lurus hingga Jl. Dr. A. Sofian",2:"Lurus di Jl. Sivitas Akademika, belok kanan ke Jl. Alumni, belok kiri ke Jl. Prof. Hanafiah, lurus hingga Jl. Dr. A. Sofian"},
+  "Teknik":{4:"Lurus di Jl. Tridharma, belok kiri ke Jl. Politeknik"},
+  "Farmasi":{4:"Lurus terus di Jl. Tridharma, fakultas di sisi kiri"},
+  "MIPA":{4:"Lurus di Jl. Tridharma, belok kiri ke Jl. Bioteknologi"},
+  "Vokasi":{4:"Lurus di Jl. Tridharma melewati Jl. Bioteknologi, fakultas di sisi kiri"},
+  "Pertanian":{4:"Lurus di Jl. Tridharma hingga Jl. Dr. A. Sofian, belok kiri"}
+};
+
+// Menyusun daftar langkah petunjuk arah dari jalur + fakultas
+function petunjuk(){
+  var g = gerbang(fak, jalur), tj = jalur.arah == "timur", L = [];
+  if(jalur.id == "pbg") L.push("Belok kiri terlebih dahulu", "Ambil putaran balik di depan kolam renang Selayang atau Gg. Kenari", "Lurus terus di Jl. Dr. Mansyur hingga "+(g ? "pintu "+g : "fakultas"));
+  if(jalur.id == "stb") L.push("Lurus terus di Jl. Dr. Mansyur hingga "+(g ? "pintu "+g : "fakultas"));
+  if(!tj){   // dari Jl. Jamin Ginting: semua lewat simpang Jl. Dr. Mansyur
+    L.push("Ikuti Jl. Jamin Ginting menuju simpang Jl. Dr. Mansyur");
+    L.push(jalur.id == "sel" ? "Belok kiri langsung ke Jl. Dr. Mansyur (tanpa menunggu lampu hijau, dahulukan pejalan kaki)" : "Belok kanan ke Jl. Dr. Mansyur, tunggu lampu hijau dan jangan berhenti di jalur langsung");
+    if(g != 1) L.push("Lurus di Jl. Dr. Mansyur hingga "+(g ? "pintu "+g+(g == 4 ? " (pintu 3 hanya untuk keluar, jangan masuk)" : "") : "fakultas"));
+  }
+  if(!g) L.push("Fakultas berada di sisi "+(tj ? "kanan" : "kiri")+" Jl. Dr. Mansyur");
+  else L.push("Belok "+(tj ? "kanan" : "kiri")+" masuk ke pintu "+g+" lalu lurus terus");
+  var d = DALAM[fak[0]]; if(d && d[g]) L.push(d[g]);
+  return L;
+}
+
+/* ========== BAGIAN 2: SKENARIO ==========
+   t = judul, q = situasi, w = penjelasan, h = dasar hukum
+   d = gambar jalan (garis, putus, stop, zebra, pintu, parkir, kotak, truk, chevron, polos); rambu = masuk/berhenti
+   o = pilihan: [teks, x, y, efek, lintasan]
+        x,y = tujuan akhir motor (lajur kiri x=105, lajur berlawanan x=195)
+        efek: "brak", "sisi" (tabrakan dari depan / samping), "klakson", "tilang", "prio_ok", "prio_blok"
+        lintasan (opsional) = daftar titik [x, y, putaran] untuk animasi belok dan putar balik
+   Pilihan PERTAMA selalu jawaban benar (urutan tombol diacak otomatis). */
+var H_MARKA = "Pasal 287 ayat (1) jo. Pasal 106 ayat (4) huruf a dan b";
+var H_APILL = "Pasal 287 ayat (2) jo. Pasal 106 ayat (4) huruf c";
+var H_RAMBU = "Pasal 287 ayat (1) jo. Pasal 106 ayat (4) huruf a";
+var PUTAR = [[105,170,0],[105,120,0],[112,95,-50],[150,85,-90],[190,95,-130],[195,130,-180]];   // lintasan putar balik di tempat yang benar
+var MASUK_PINTU = [[150,150,0],[110,105,-25],[80,75,0]];   // belok masuk ke pintu kiri
+var SK = {
+  sel:{t:"Belok kiri langsung di simpang",d:"stop",lampu:"#e53935",kiriJln:1,
+    q:"Dari selatan Jl. Jamin Ginting kamu mau belok kiri ke Jl. Dr. Mansyur. Lampu merah menyala, tetapi ada rambu belok kiri langsung.",
+    o:[["Belok kiri langsung dengan hati-hati, dahulukan pejalan kaki",40,92,"",[[105,170,0],[105,130,0],[90,100,-40],[40,92,-85]]],["Berhenti di jalur langsung menunggu lampu hijau",105,125,"klakson"],["Terobos lurus karena lampu masih merah",105,40,"sisi"]],
+    w:"Jalur belok kiri langsung tidak ikut lampu merah, jadi jangan berhenti di sana karena menghalangi kendaraan di belakang. Tetap dahulukan pejalan kaki dan kendaraan dari arah lain.",h:"Pasal 112 ayat (3) jo. Pasal 106 ayat (4) huruf a"},
+  utr:{t:"Belok kanan di simpang",d:"stop",lampu:"#e53935",kananJln:1,
+    q:"Dari utara Jl. Jamin Ginting kamu mau belok kanan ke Jl. Dr. Mansyur. Lampu merah menyala dan jalur lurus di sebelahmu tidak ikut lampu merah.",
+    o:[["Berhenti di belakang garis stop dan tunggu lampu hijau",105,160],["Berhenti di jalur langsung sambil menunggu giliran",105,125,"klakson"],["Belok kanan menerobos lampu merah",200,92,"sisi",[[105,170,0],[105,120,0],[140,95,45],[200,92,90]]]],
+    w:"Belok kanan harus menunggu lampu hijau. Jalur langsung dipakai kendaraan lain yang tidak perlu berhenti, jadi jangan menutupnya.",h:H_APILL+"; berhenti di jalur langsung: Pasal 106 ayat (4) huruf e"},
+  stb:{t:"Lampu berubah kuning",d:"stop",lampu:"#f2c200",
+    q:"Kamu melaju di Jl. Dr. Mansyur dan masih cukup jauh dari garis stop ketika lampu berubah kuning.",
+    o:[["Perlambat dan berhenti sebelum garis",105,160],["Tancap gas supaya tidak kena merah",105,40,"sisi"],["Klakson lalu terus melaju",105,60,"sisi"]],
+    w:"Kuning adalah tanda bersiap berhenti, bukan tanda untuk menambah kecepatan.",h:H_APILL},
+  pbg1:{t:"Menuju pintu 4 dari Jl. Pembangunan",d:"garis",
+    q:"Pintu 4 (Jl. Tri Dharma) tampak dekat. Sebenarnya kamu harus memutar dulu dan mengikuti jalur seperti dari Setiabudi, tetapi banyak pengendara memilih langsung melawan arah.",
+    o:[["Putar balik di putaran setelah Gg. Kenari, lalu ikuti jalur searah",195,130,"",PUTAR],["Langsung melawan arah menuju pintu 4",195,60,"brak",[[105,170,0],[150,140,25],[195,100,0],[195,60,0]]],["Dorong motor melawan arah di tepi jalan",195,150,"brak"]],
+    w:"Memutar memang menambah beberapa menit, tetapi melawan arah mengancam pengendara yang datang dari depan.",h:H_MARKA},
+  pbg2:{t:"Putaran terasa jauh",d:"putus",
+    q:"Kamu belum menemukan putaran. Di depan kolam renang Selayang ada tempat putar balik, tetapi kamu tergoda memotong jalan.",
+    o:[["Putar balik di depan kolam renang Selayang",195,130,"",PUTAR],["Putar balik sembarang di tengah jalan",165,125,"sisi",[[105,160,0],[130,125,-60],[150,115,-90],[165,125,-140]]],["Masuk jalur berlawanan sampai ketemu gang",195,60,"brak"]],
+    w:"Putar balik hanya di tempat yang disediakan agar arus kendaraan lain tidak terpotong.",h:H_MARKA},
+  alih:{t:"Pintu 1 terasa terlalu jauh",d:"pintu",kiri:"PINTU 2: MASUK",kanan:"simpang lampu merah",
+    q:"Fakultasmu dekat pintu 1. Jl. Dr. Mansyur dua arah, jadi kamu bisa masuk lewat pintu 2. Memutar lewat simpang Dr. Mansyur dan Jamin Ginting berarti antre lampu merah.",
+    o:[["Masuk lewat pintu 2, lalu ikuti jalan dalam kampus",80,70,"",MASUK_PINTU],["Terus ke simpang dan terobos lampu merah",220,70,"sisi",[[150,150,0],[190,105,25],[220,75,0]]],["Putar balik di tengah Jl. Dr. Mansyur",150,110,"sisi"]],
+    w:"Masuk lewat pintu yang tersedia lebih aman dan sering lebih cepat daripada memutar lewat simpang padat.",h:H_APILL},
+  pintu:{t:"Pintu mana yang dipakai?",d:"pintu",
+    q:"Pintu 3 tampak paling dekat ke fakultasmu, tetapi pintu 3 hanya untuk KELUAR. Pintu 2 hanya untuk MASUK.",
+    o:[["Masuk lewat {P}, lalu ikuti jalan dalam kampus",80,70,"",MASUK_PINTU],["Masuk lewat pintu 3 karena sebentar saja",220,70,"brak",[[150,150,0],[190,105,25],[220,75,0]]],["Tunggu kendaraan keluar lalu menyelinap masuk",220,110,"klakson"]],
+    w:"Pintu satu arah dibuat untuk mengatur arus. Masuk lewat pintu keluar membuat tabrakan dari depan.",h:H_MARKA},
+  truk:{t:"Truk lambat di depan",d:"truk",
+    q:"Truk di depan berjalan pelan dan garis di tengah jalan utuh (tidak putus-putus). Kamu terburu-buru.",
+    o:[["Tetap di lajur dan ikuti truk",105,175],["Mendahului dengan melintasi garis utuh",195,60,"brak",[[105,175,0],[150,140,25],[195,100,0],[195,60,0]]],["Menempel dekat truk sambil klakson",105,150,"klakson"]],
+    w:"Garis utuh artinya dilarang melintas. Menyalip di garis utuh membuat motor berhadapan dengan kendaraan dari arah lawan.",h:H_MARKA},
+  kotak:{t:"Kotak kuning di persimpangan",d:"kotak",
+    q:"Antrean macet di depan. Ada kotak berarsir kuning (yellow box junction) dan celah kecil di dalamnya.",
+    o:[["Berhenti di belakang kotak kuning sampai ada ruang",105,185],["Masuk dan berhenti di dalam kotak",105,125,"klakson"],["Menyelip lewat sela antrean menembus kotak",150,60,"sisi"]],
+    w:"Kotak kuning harus tetap kosong agar kendaraan dari arah lain bisa lewat. Berhenti di dalamnya ikut menyumbat persimpangan.",h:H_MARKA},
+  chevron:{t:"Marka serong (chevron)",d:"chevron",
+    q:"Di tengah jalan ada marka serong berwarna putih. Ruang di sebelah kirinya terlihat sempit.",
+    o:[["Tetap di lajur dan hindari area marka serong",105,100],["Masuk ke area serong supaya lebih lega",150,110,"sisi"],["Berhenti di atas marka serong menunggu teman",150,130,"klakson"]],
+    w:"Marka serong menandai bagian jalan yang tidak boleh dimasuki kendaraan, biasanya karena ada pemisah atau penyempitan jalan.",h:H_MARKA},
+  ganda:{t:"Garis ganda dan putar balik",d:"garis",
+    q:"Tempat putar balik masih jauh dan di sini ada garis ganda utuh. Kamu ingin berbalik arah sekarang.",
+    o:[["Terus sampai tempat putar balik yang disediakan",105,60],["Putar balik melintasi garis ganda",165,125,"sisi",[[105,160,0],[130,125,-60],[150,115,-90],[165,125,-140]]],["Berhenti di tengah jalan lalu menunggu celah",150,125,"sisi"]],
+    w:"Garis ganda utuh tidak boleh dilintasi. Putar balik hanya di tempat yang disediakan.",h:H_MARKA},
+  berhenti:{t:"Rambu dilarang berhenti",d:"polos",rambu:"berhenti",
+    q:"Kamu haus dan ada kios minuman, tetapi di tepi jalan terpasang rambu dilarang berhenti.",
+    o:[["Teruskan, berhenti di tempat yang diperbolehkan",105,40],["Berhenti sebentar tepat di bawah rambu",75,130,"klakson"],["Berhenti mendadak di tengah lajur",105,130,"klakson"]],
+    w:"Rambu dilarang berhenti dipasang di tempat yang rawan macet atau berbahaya bila ada kendaraan berhenti.",h:H_RAMBU},
+  masuk:{t:"Rambu dilarang masuk",d:"polos",rambu:"masuk",
+    q:"Ada jalan searah dengan rambu dilarang masuk. Lewat sana menghemat sekitar 3 menit.",
+    o:[["Cari jalan lain yang diperbolehkan",105,100],["Masuk saja karena terlihat sepi",195,80,"brak",[[105,170,0],[170,120,30],[195,80,0]]],["Masuk pelan-pelan sambil mengamati",195,120,"klakson",[[105,170,0],[170,150,30],[195,120,0]]]],
+    w:"Rambu dilarang masuk berarti arus di jalan itu berlawanan dengan arahmu. Kendaraan dari depan tidak siap berpapasan.",h:H_RAMBU},
+  ambulan:{t:"Sirene ambulans dari belakang",d:"polos",
+    q:"Terdengar sirene dan lampu rotator ambulans yang membawa pasien dari belakangmu.",
+    o:[["Menepi ke kiri dan beri jalan",72,195,"prio_ok"],["Tetap di tengah lajur dan jalan terus",105,150,"prio_blok"],["Tancap gas agar tidak didahului",105,90,"prio_blok"]],
+    w:"Ambulans yang mengangkut orang sakit punya hak utama di jalan. Beberapa detik yang kamu berikan bisa menentukan keselamatan pasien.",h:"Pasal 134 huruf b jo. Pasal 135"},
+  damkar:{t:"Mobil pemadam kebakaran",d:"polos",
+    q:"Mobil pemadam kebakaran yang sedang bertugas menyalakan sirene di belakangmu.",
+    o:[["Menepi ke kiri dan beri jalan",72,195,"prio_ok"],["Tetap di tengah lajur dan jalan terus",105,150,"prio_blok"],["Tancap gas agar tidak didahului",105,90,"prio_blok"]],
+    w:"Mobil pemadam yang sedang bertugas harus didahulukan karena keterlambatan bisa memperbesar kerugian dan korban.",h:"Pasal 134 huruf a jo. Pasal 135"},
+  helm:{t:"“Dekat saja” ke fakultas",d:"polos",
+    q:"Fakultasmu tinggal 500 meter lagi dan kamu belum memakai helm.",
+    o:[["Pakai helm SNI dan kaitkan talinya",105,90],["Tanpa helm, toh dekat",105,90,"tilang"],["Helm digantung di setang",105,90,"tilang"]],
+    w:"Kecelakaan bisa terjadi sedekat apa pun, dan helm mengurangi risiko cedera kepala berat.",h:"Pasal 106 ayat (8) jo. Pasal 291"},
+  zona:{t:"Mahasiswa menyeberang di dalam kampus",d:"zebra",
+    q:"Banyak mahasiswa menyeberang di dekat gedung kuliah dan kamu terlambat masuk kelas.",
+    o:[["Kurangi kecepatan dan beri jalan",105,160],["Tetap ngebut karena terlambat",105,60,"brak"],["Klakson terus supaya mereka minggir",105,100,"klakson"]],
+    w:"Pejalan kaki harus didahulukan. Semakin cepat motor, semakin panjang jarak berhentinya.",h:"Pasal 106 ayat (2)"},
+  parkir:{t:"Parkir di depan fakultas",d:"parkir",
+    q:"Lahan parkir resmi agak jauh. Di depan pintu gedung ada ruang kosong di tepi jalan.",
+    o:[["Parkir di lahan resmi walau agak jauh",105,40],["Parkir sebentar di depan pintu gedung",205,120,"klakson"],["Parkir menutup sebagian jalan",150,120,"klakson"]],
+    w:"Parkir sembarangan menyempitkan jalan dan menghalangi kendaraan lain serta penyandang disabilitas.",h:"Pasal 106 ayat (4) huruf e jo. Pasal 287 ayat (3)"},
+  hp:{t:"Notifikasi ponsel",d:"polos",
+    q:"Grup kelas menanyakan apakah kamu sudah sampai, sementara lalu lintas di depan melambat.",
+    o:[["Biarkan dulu, balas setelah parkir",105,150],["Balas pesan sambil jalan",105,80,"brak"],["Video call sebentar sambil berkendara",105,80,"brak"]],
+    w:"Beberapa detik menunduk membuat motor menempuh puluhan meter tanpa pengawasan.",h:"Pasal 106 ayat (1) jo. Pasal 283"},
+  bonceng:{t:"Tiga orang satu motor",d:"polos",
+    q:"Dua temanmu minta ikut ke kampus. Motor hanya satu, dan mereka bilang jaraknya dekat.",
+    o:[["Bonceng satu orang saja, yang lain naik angkutan lain",105,90],["Bertiga sekaligus supaya hemat",105,90,"tilang"],["Bertiga, tapi lewat jalan kecil",105,90,"tilang"]],
+    w:"Motor dirancang untuk pengemudi dan satu penumpang. Beban berlebih membuat motor sulit dikendalikan dan sulit direm.",h:"Pasal 106 ayat (9) jo. Pasal 292"},
+  lampu:{t:"Lampu utama di siang hari",d:"polos",
+    q:"Hari sudah terang dan kamu merasa lampu motor tidak perlu dinyalakan.",
+    o:[["Nyalakan lampu utama",105,90],["Matikan saja, toh sudah terang",105,90,"tilang"],["Nyalakan hanya kalau mendung",105,90,"tilang"]],
+    w:"Lampu utama yang menyala membuat motor lebih mudah terlihat pengendara lain.",h:"Pasal 107 ayat (2) jo. Pasal 293 ayat (2)"}
+};
+var MARKA = ["truk","kotak","chevron","ganda","berhenti","masuk"];   // marka dan rambu larangan: diprioritaskan
+var UMUM = ["helm","zona","parkir","hp","bonceng","lampu"];          // pelengkap
+var JUMLAH = 8;   // jumlah skenario per permainan; skor tiap jawaban benar = 100 / JUMLAH
+
+/* ========== BAGIAN 3: FUNGSI BANTU ========== */
+var app = document.getElementById("app");
+var jalur, fak, daftar, no, skor, riwayat, AC, TM = [];
+
+function acak(arr){            // mengacak urutan (algoritma Fisher-Yates)
+  var a = arr.slice(), i, j, t;
+  for(i = a.length - 1; i > 0; i--){ j = Math.floor(Math.random()*(i+1)); t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+function rekor(){ try{ return +localStorage.getItem("rute_rekor") || 0 }catch(e){ return 0 } }
+function simpanRekor(){ try{ if(skor > rekor()) localStorage.setItem("rute_rekor", skor) }catch(e){} }
+function tx(t){ return t.replace("{P}", lab(fak)); }          // ganti {P} dengan jalur masuk fakultas
+function tunda(f, ms){ TM.push(setTimeout(f, ms)); }
+function add(q){ document.getElementById("sv").insertAdjacentHTML("beforeend", q); }
+function bunyi(f, d, t0, jenis){ try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); var o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + (t0 || 0); o.type = jenis || "sine"; o.frequency.value = f; o.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(.07, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.start(t); o.stop(t + d); }catch(e){} }
+function fanfare(){ [523, 659, 784, 1047].forEach(function(n, i){ bunyi(n, i == 3 ? .6 : .18, i * .13, "triangle"); }); }   // nada naik: tanda berhasil
+function sirene(){ for(var i = 0; i < 4; i++) bunyi(i % 2 ? 900 : 650, .3, i * .3, "square"); }
+
+// Peta kampus USU. rute=true -> tandai pintu dan fakultas tujuan
+var SINGKAT = {"Kesehatan Masyarakat":"Kes. Masyarakat","Kedokteran Gigi":"Ked. Gigi","Pusat Sistem Informasi":"PSI USU","Ilmu Sosial & Ilmu Politik":"FISIP"};
+function peta(rute){
+  var s = '<svg class="peta" viewBox="0 0 300 380" role="img" aria-label="Peta Universitas Sumatera Utara"><rect width="300" height="380" fill="var(--card)"/><rect x="46" y="58" width="199" height="309" fill="var(--grass)"/>', p, g = rute ? gerbang(fak, jalur) : -1;
+  // jalan mendatar [x awal, x akhir, y] dan jalan menurun [x, y awal, y akhir]
+  [[30,260,58],[125,245,182],[46,125,195],[46,125,290],[190,245,290],[30,260,367]].forEach(function(r){ s += '<path d="M'+r[0]+' '+r[2]+'H'+r[1]+'" stroke="var(--road)" stroke-width="4"/>'; });
+  [[46,58,367],[125,58,367],[167,58,182],[188,92,291],[245,58,367]].forEach(function(r){ s += '<path d="M'+r[0]+' '+r[1]+'V'+r[2]+'" stroke="var(--road)" stroke-width="4"/>'; });
+  // nama jalan [teks, x, y, putaran]
+  [["Jl. Dr. Mansyur",205,53,0],["Jl. Tridharma",41,215,-90],["Jl. Almamater",120,120,-90],["Jl. Prof. Hanafiah",120,270,-90],["Jl. Sivitas Akad.",162,150,-90],["Jl. Prof. T. Maas",188,89,0],["Jl. Perpustakaan",183,235,-90],["Jl. Universitas",251,215,-90],["Jl. Alumni",222,179,0],["Jl. Politeknik",85,192,0],["Jl. Bioteknologi",85,287,0],["Jl. Abd. Hakim",218,287,0],["Jl. Dr. A. Sofian",150,364,0]].forEach(function(l){
+    s += '<text class="rd" x="'+l[1]+'" y="'+l[2]+'" transform="rotate('+l[3]+' '+l[1]+' '+l[2]+')">'+l[0]+'</text>'; });
+  FAKULTAS.forEach(function(f){
+    var tujuan = rute && f === fak, kiri = f[2] >= 150 || f[0] == "Teknik";
+    s += '<circle cx="'+f[2]+'" cy="'+f[3]+'" r="'+(tujuan?5:3)+'" fill="#e53935"'+(tujuan?' stroke="#f2c200" stroke-width="2"':'')+'/><text class="fk" x="'+(f[2]+(kiri?-6:6))+'" y="'+(f[3]+2.5)+'" text-anchor="'+(kiri?"end":"start")+'">'+(SINGKAT[f[0]]||f[0])+'</text>';
+  });
+  for(p = 1; p <= 4; p++){   // pintu: 2 = hanya masuk (hijau), 3 = hanya keluar (merah)
+    var xy = PINTU[p], aktif = p == g, warna = aktif ? "#f2c200" : p == 3 ? "#b3261e" : p == 2 ? "#17703d" : "#5d636b";
+    s += '<circle cx="'+xy[0]+'" cy="'+xy[1]+'" r="7" fill="'+warna+'"/><text x="'+xy[0]+'" y="'+(xy[1]+3.5)+'" font-size="9" font-weight="700" text-anchor="middle" fill="'+(aktif?"#000":"#fff")+'">'+p+'</text>';
+  }
+  if(rute) s += '<line x1="'+(g ? PINTU[g][0] : fak[2])+'" y1="68" x2="'+fak[2]+'" y2="'+fak[3]+'" stroke="#f2c200" stroke-width="2.5" stroke-dasharray="5 4"/>';
+  return s + '</svg>';
+}
+function kotakPeta(rute){ return '<div class="mapbox" id="mb">'+peta(rute)+'</div>'; }
+function tombolZoom(){ var b = document.getElementById("zm"); if(b) b.onclick = function(){ var m = document.getElementById("mb").classList.toggle("zoom"); b.textContent = m ? "Perkecil peta" : "Perbesar peta"; }; }
+
+/* ========== BAGIAN 4: ADEGAN ANIMASI ========== */
+function mobil(x, y, c){ return '<g transform="translate('+x+','+y+')"><rect x="-9" y="-16" width="18" height="32" rx="5" fill="'+c+'"/><rect x="-6" y="-9" width="12" height="7" rx="2" fill="#cfe3f0"/></g>'; }
+
+// Menggambar jalan (SVG) sesuai jenis skenario, lalu motor di atasnya
+function adegan(s){
+  var d = s.d, i, h = '<svg class="adg" id="sv" viewBox="0 0 300 260" role="img" aria-label="'+s.t+'"><rect width="300" height="260" fill="var(--grass)"/><rect x="60" width="180" height="260" fill="var(--road)"/>';
+  h += (d == "garis" || d == "truk") ? '<path d="M147 0V260M153 0V260" stroke="#f2c200" stroke-width="2"/>' : '<path d="M150 0V260" stroke="#fff" stroke-width="2" stroke-dasharray="14 10"/>';
+  if(s.kiriJln) h += '<rect y="76" width="62" height="38" fill="var(--road)"/><rect x="6" y="140" width="48" height="24" rx="3" fill="#0b6b43"/><text x="30" y="150" font-size="6.5" text-anchor="middle" fill="#fff">BELOK KIRI</text><text x="30" y="159" font-size="6.5" text-anchor="middle" fill="#fff">LANGSUNG</text>';
+  if(s.kananJln) h += '<rect x="238" y="76" width="62" height="38" fill="var(--road)"/><rect x="246" y="140" width="48" height="24" rx="3" fill="#0b6b43"/><text x="270" y="150" font-size="6.5" text-anchor="middle" fill="#fff">JALUR LURUS</text><text x="270" y="159" font-size="6.5" text-anchor="middle" fill="#fff">LANGSUNG</text>';
+  if(d == "stop" || d == "zebra"){
+    for(i = 0; i < 9; i++) h += '<rect x="'+(66+i*20)+'" y="98" width="10" height="22" fill="#fff"/>';
+    h += '<circle cx="98" cy="108" r="5" fill="#e0a97a"/><circle cx="178" cy="108" r="5" fill="#e0a97a"/>';
+  }
+  if(d == "stop") h += '<rect x="60" y="136" width="90" height="4" fill="#fff"/><rect x="252" y="90" width="22" height="22" rx="4" fill="#222"/><circle cx="263" cy="101" r="7" fill="'+s.lampu+'"/>';
+  if(d == "pintu") h += '<rect y="30" width="300" height="16" fill="#6b7280"/><rect x="55" y="30" width="50" height="16" fill="var(--road)"/><rect x="195" y="30" width="50" height="16" fill="var(--road)"/><text x="80" y="24" font-size="9" text-anchor="middle" fill="currentColor">'+(s.kiri || "MASUK")+'</text><text x="220" y="24" font-size="9" text-anchor="middle" fill="#e53935">'+(s.kanan || "PINTU 3: KELUAR")+'</text>';
+  if(d == "parkir") h += '<rect x="212" y="60" width="26" height="120" fill="#8d949c"/><circle cx="270" cy="70" r="12" fill="#e53935"/><text x="270" y="75" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">P</text>';
+  if(d == "kotak"){
+    h += '<rect x="60" y="95" width="180" height="60" fill="none" stroke="#f2c200" stroke-width="3"/>';
+    for(i = 0; i < 12; i++) h += '<path d="M'+(60+i*15)+' 155L'+(75+i*15)+' 95" stroke="#f2c200" stroke-width="2"/>';
+    h += mobil(105, 60, "#3b6fb6") + mobil(195, 60, "#2e8b57") + mobil(195, 190, "#8e44ad");
+  }
+  if(d == "truk") h += '<g transform="translate(105,105)"><rect x="-13" y="-26" width="26" height="52" rx="3" fill="#7b8794"/><rect x="-11" y="-34" width="22" height="12" rx="3" fill="#455a64"/></g>';
+  if(d == "chevron"){
+    h += '<rect x="130" y="60" width="40" height="110" fill="none" stroke="#fff" stroke-width="2"/>';
+    for(i = 0; i < 9; i++) h += '<path d="M130 '+(72+i*12)+'L170 '+(60+i*12)+'" stroke="#fff" stroke-width="2"/>';
+  }
+  if(s.rambu) h += '<circle cx="270" cy="100" r="14" fill="'+(s.rambu == "masuk" ? "#e53935" : "#1565c0")+'" stroke="#fff" stroke-width="2"/>' + (s.rambu == "masuk" ? '<rect x="260" y="97" width="20" height="6" fill="#fff"/>' : '<path d="M262 92L278 108M278 92L262 108" stroke="#e53935" stroke-width="3"/>');
+  var mx = d == "pintu" ? 150 : 105;   // posisi awal motor
+  return h + '<g id="m" style="transform:translate('+mx+'px,225px) rotate(0deg);transition:transform .7s ease-in-out"><rect x="-5" y="-12" width="10" height="24" rx="4" fill="#f2c200" stroke="#222"/><circle cy="-6" r="5" fill="#222"/></g></svg>';
+}
+
+// Menggerakkan motor mengikuti lintasan (titik demi titik); mengembalikan lama animasi (ms)
+function jalan(o){
+  var lin = o[4] || [[o[1], o[2], 0]], m = document.getElementById("m");
+  lin.forEach(function(p, i){ tunda(function(){ m.style.transform = "translate("+p[0]+"px,"+p[1]+"px) rotate("+p[2]+"deg)"; }, i * 700); });
+  return lin.length * 700;
+}
+
+// Efek setelah motor tiba: klakson, tilang, tabrakan, atau kendaraan prioritas
+function efek(e, x, y, base, s){
+  if(e == "klakson") tunda(function(){ add('<text x="'+Math.min(260,Math.max(40,x))+'" y="'+Math.max(24,y-24)+'" class="cm pop" fill="#f57c00">TIIIN!</text>'); bunyi(400, .4); }, base + 150);
+  if(e == "tilang") tunda(function(){ add('<g transform="translate(150,60)"><g class="pop"><rect x="-45" y="-18" width="90" height="36" rx="4" fill="#fff" stroke="#0d2a5c" stroke-width="2"/><text y="-3" font-size="10" font-weight="700" text-anchor="middle" fill="#0d2a5c">SURAT TILANG</text><text y="11" font-size="8" text-anchor="middle" fill="#444">Ada pelanggaran</text></g></g>'); bunyi(700, .25); }, base + 300);
+  if(e == "brak" || e == "sisi"){
+    var dr = e == "sisi", cx = dr ? 330 : x, cy = dr ? y : -30;
+    tunda(function(){
+      add('<g id="car" style="transform:translate('+cx+'px,'+cy+'px) rotate('+(dr?-90:0)+'deg);transition:transform .7s ease-in">'+mobil(0, 0, "#c0392b")+'</g>');
+      setTimeout(function(){ var c = document.getElementById("car"); if(c) c.style.transform = "translate("+(dr ? x+24 : x)+"px,"+(dr ? y : y-26)+"px) rotate("+(dr?-90:0)+"deg)"; }, 30);
+    }, Math.max(0, base - 100));
+    tunda(function(){
+      add('<rect width="300" height="260" fill="#e53935" class="flash"/><text x="'+Math.min(250,Math.max(50,x))+'" y="'+Math.max(30,y-30)+'" class="cm pop" fill="#e53935">BRAK!</text>');
+      document.getElementById("sv").classList.add("shake");
+      document.getElementById("m").style.transform = "translate("+x+"px,"+(y+14)+"px) rotate(300deg)"; bunyi(110, .5);
+    }, base + 650);
+  }
+  if(e == "prio_ok" || e == "prio_blok"){
+    var amb = s.d == "polos" && s === SK.damkar ? "#d32f2f" : "#fff", ok = e == "prio_ok";
+    tunda(function(){
+      add('<g id="car" style="transform:translate('+(ok ? 130 : x)+'px,310px);transition:transform '+(ok ? 1.8 : 1)+'s linear"><rect x="-10" y="-22" width="20" height="44" rx="5" fill="'+amb+'" stroke="#555"/><rect x="-6" y="-16" width="12" height="7" fill="#cfe3f0"/><rect x="-3" y="-2" width="6" height="2" fill="#d32f2f"/><circle cx="-5" cy="-20" r="3" class="sir"/><circle cx="5" cy="-20" r="3" class="sir"/></g>');
+      setTimeout(function(){ var c = document.getElementById("car"); if(c) c.style.transform = ok ? "translate(130px,-70px)" : "translate("+x+"px,"+(y+48)+"px)"; }, 30);
+      sirene();
+    }, Math.max(0, base - 300));
+    if(!ok) tunda(function(){ add('<text x="'+x+'" y="'+Math.min(250,y+80)+'" class="cm pop" fill="#e53935">NGIUNG!</text>'); }, base + 900);
+  }
+}
+
+/* ========== BAGIAN 5: LAYAR-LAYAR GAME ========== */
+function layarQuote(){
+  app.innerHTML = '<div class="card"><div class="quote">“Great opportunities come with great responsibilities.”</div><button class="go" id="lanjut">Mulai</button></div>';
+  document.getElementById("lanjut").onclick = layarPeta;
+}
+
+function layarPeta(){
+  app.innerHTML = '<div class="card"><h2>Kenali kampus USU</h2>'+kotakPeta(false)+'<small>Titik merah: fakultas. Pintu 2 (hijau) hanya MASUK, pintu 3 (merah) hanya KELUAR. Psikologi dan Kedokteran dimasuki langsung dari Jl. Dr. Mansyur.</small><br><button class="go alt" id="zm">Perbesar peta</button><button class="go" id="lanjut">Pilih jalur masuk</button></div>';
+  tombolZoom();
+  document.getElementById("lanjut").onclick = layarJalur;
+}
+
+function layarJalur(){
+  var h = '<div class="card"><h2>Kamu masuk dari arah mana?</h2>' + (rekor() ? '<small>Rekor terbaikmu: '+rekor()+' dari 100</small>' : '');
+  JALUR.forEach(function(j, i){ h += '<button class="btn" data-i="'+i+'">'+(i+1)+'. '+j.nama+'</button>'; });
+  app.innerHTML = h + '</div>';
+  [].forEach.call(document.querySelectorAll(".btn"), function(b){ b.onclick = function(){ jalur = JALUR[+b.dataset.i]; layarFakultas(); } });
+}
+
+function layarFakultas(){
+  var h = '<div class="card"><h2>Fakultas mana yang kamu tuju?</h2><small>Jalur: '+jalur.nama+'</small>';
+  FAKULTAS.forEach(function(f, i){ h += '<button class="btn" data-i="'+i+'">'+f[0]+' <small>(masuk: '+lab(f)+')</small></button>'; });
+  app.innerHTML = h + '</div>';
+  [].forEach.call(document.querySelectorAll(".btn"), function(b){ b.onclick = function(){ fak = FAKULTAS[+b.dataset.i]; mulai(); } });
+}
+
+function mulai(){
+  // skenario = khusus jalur + (kendaraan prioritas / alih pintu) + marka dan pelengkap acak + skenario pintu di akhir
+  var wajib = [], alih = jalur.arah == "timur" && fak[1] == 1;
+  if(jalur.prio) wajib.push(jalur.prio);
+  if(alih) wajib.push("alih");
+  var sisa = JUMLAH - jalur.khusus.length - 1 - wajib.length;
+  var isi = acak(wajib.concat(acak(MARKA).slice(0, 4), acak(UMUM)).slice(0, wajib.length + sisa));
+  var ids = jalur.khusus.concat(isi, ["pintu"]);
+  daftar = ids.map(function(id){ return SK[id]; });
+  no = 0; skor = 0; riwayat = [];
+  var L = petunjuk(), h = '<div class="card"><h2>'+jalur.nama+' → '+fak[0]+'</h2>'+kotakPeta(true)+'<button class="go alt" id="zm">Perbesar peta</button><h2 style="margin-top:14px">Petunjuk arah</h2><ol>';
+  L.forEach(function(l){ h += '<li>'+l+'</li>'; });
+  h += '</ol>' + (alih ? '<div class="tip">Dari arah ini, masuk lewat pintu 2 lebih baik daripada memutar melalui lampu merah simpang Jl. Dr. Mansyur dan Jl. Jamin Ginting. Jl. Dr. Mansyur dua arah.</div>' : '') + '<p>Kuliah mulai pukul 08.00. Kamu akan menghadapi '+JUMLAH+' situasi. Skor maksimal 100.</p><button class="go" id="go">Berangkat</button></div>';
+  app.innerHTML = h;
+  tombolZoom();
+  document.getElementById("go").onclick = tampilSkenario;
+}
+
+function tampilSkenario(){
+  var s = daftar[no];
+  TM.forEach(clearTimeout); TM = [];
+  s.urut = acak(s.o);                         // acak posisi pilihan
+  var h = '<div class="hud"><span>Situasi '+(no+1)+' dari '+JUMLAH+'</span><span>Skor '+Math.round(skor)+'</span></div><div class="card">'+adegan(s)+'<h2>'+s.t+'</h2><p>'+tx(s.q)+'</p>';
+  s.urut.forEach(function(o, i){ h += '<button class="btn" data-i="'+i+'">'+tx(o[0])+'</button>'; });
+  app.innerHTML = h + '</div><div id="fb"></div>';
+  window.scrollTo(0, 0);
+  [].forEach.call(document.querySelectorAll(".btn"), function(b){ b.onclick = function(){ jawab(s, +b.dataset.i); } });
+}
+
+function jawab(s, i){
+  var o = s.urut[i], benar = o === s.o[0];     // pilihan pertama di data = jawaban benar
+  if(benar) skor += 100 / JUMLAH;
+  riwayat.push({t:s.t, benar:benar, pilih:o[0], tepat:s.o[0][0]});
+  [].forEach.call(document.querySelectorAll(".btn"), function(b){ b.disabled = true; });
+  var base = jalan(o);                         // gerakkan motor, hasilnya lama animasi
+  document.getElementById("sv").style.borderColor = benar ? "var(--ok)" : "var(--bad)";
+  bunyi(benar ? 660 : 250, .3);
+  efek(o[3], o[1], o[2], base, s);
+  var tambah = {brak:1900, sisi:1900, klakson:1000, tilang:1200, prio_ok:2600, prio_blok:2200}[o[3]] || 600;
+  tunda(function(){
+    var f = document.getElementById("fb");
+    f.innerHTML = '<div class="card"><span class="tag '+(benar?"ok":"bad")+'">'+(benar?"Tepat":"Melanggar")+'</span><p>'+s.w+'</p>'+(benar?'':'<p><b>Yang tepat:</b> '+tx(s.o[0][0])+'</p>')+'<small>Dasar hukum: '+s.h+'</small><br><button class="go" id="nx">'+(no < JUMLAH - 1 ? "Lanjut" : "Lihat hasil")+'</button></div>';
+    f.scrollIntoView({behavior:"smooth", block:"nearest"});
+    document.getElementById("nx").onclick = function(){ no++; if(no < JUMLAH) tampilSkenario(); else layarHasil(); };
+  }, base + tambah);
+}
+
+function layarHasil(){
+  skor = Math.round(skor); var lama = rekor(); simpanRekor();
+  if(skor > 70) fanfare();   // efek suara berhasil
+  var rank = skor == 100 ? "Teladan Jalanan" : skor >= 60 ? "Cukup Tertib" : skor >= 40 ? "Perlu Belajar Lagi" : "Berbahaya di Jalan";
+  var h = '<div class="card"><small>Hasil perjalananmu</small><h2>'+rank+'</h2><p>Skor <b>'+skor+'</b> dari 100. '+(skor > lama ? "Rekor baru!" : "Rekor terbaikmu: "+lama+".")+'</p></div><div class="card"><h2>Rekap situasi</h2><ul>';
+  riwayat.forEach(function(r){ h += '<li><b>'+(r.benar?"✓ ":"✗ ")+r.t+'</b><br><small>Pilihanmu: '+tx(r.pilih)+(r.benar?'':'<br>Yang tepat: '+tx(r.tepat))+'</small></li>'; });
+  app.innerHTML = h + '</ul></div><button class="go" id="lagi">Main lagi</button>';
+  document.getElementById("lagi").onclick = layarJalur;
+}
+
+layarQuote();
+</script>
+</body>
+</html>
